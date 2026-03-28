@@ -1,0 +1,6 @@
+path: ./dataset
+train: destroyed  # Папка с картинками и вложенной папкой labels
+val: destroyed    
+names:
+  0: clean
+  1: pothole
