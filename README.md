@@ -95,3 +95,7 @@ npm run dev
 
 - Backend: Express, Multer, Sharp, ONNX Runtime, CORS
 - Frontend: Next.js 14, React 18, TailwindCSS, Lucide Icons
+
+## Скриншот
+
+![Интерфейс системы](./assets/frontend1.png)
