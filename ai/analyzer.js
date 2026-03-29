@@ -4,10 +4,10 @@ const path = require('path');
 
 class RoadDamageAnalyzer {
     constructor(modelPath) {
-        this.modelPath = modelPath || path.join(__dirname, '../ai/models/road_damage_yolov8n.onnx');
+        this.modelPath = modelPath || path.join(__dirname, 'models/best.onnx');
         this.session = null;
         this.inputName = null;
-        this.labels = ['road', 'cracks', 'pothole'];
+        this.labels = ['clean', 'pothole'];
         this.confThreshold = 0.25;
         this.iouThreshold = 0.45;
     }

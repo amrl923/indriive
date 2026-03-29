@@ -1,15 +1,33 @@
 'use client';
 
-import { useState, useRef } from 'react';
-import { Upload, Camera, AlertCircle, CheckCircle, Clock, DollarSign } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { Upload, Camera, AlertCircle, CheckCircle, Clock } from 'lucide-react';
+
+interface BBox {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  width: number;
+  height: number;
+}
+
+interface Detection {
+  label: string;
+  confidence: number;
+  bbox: BBox;
+}
 
 interface AnalysisResult {
   damageScore: number;
-  priority: 'Critical' | 'High' | 'Medium';
-  estimatedCost: number;
+  priority: 'None' | 'Low' | 'Medium' | 'High' | 'Critical';
   fileName: string;
   fileSize: number;
   analysisTime: string;
+  detections: {
+    total: number;
+    boxes: Detection[];
+  };
 }
 
 export default function RoadAnalysisSystem() {
@@ -19,6 +37,8 @@ export default function RoadAnalysisSystem() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -33,23 +53,18 @@ export default function RoadAnalysisSystem() {
 
   const handleAnalyze = async () => {
     if (!selectedFile) return;
-
     setIsAnalyzing(true);
     setError('');
-
     const formData = new FormData();
     formData.append('image', selectedFile);
-
     try {
       const response = await fetch('http://localhost:3001/api/analyze', {
         method: 'POST',
         body: formData,
       });
-
       const data = await response.json();
-
       if (data.success) {
-        setResult(data.data);
+        setResult({ ...data.data, fileName: selectedFile.name, fileSize: selectedFile.size });
       } else {
         setError(data.error || 'Ошибка анализа');
       }
@@ -60,12 +75,64 @@ export default function RoadAnalysisSystem() {
     }
   };
 
+  // Рисуем bbox поверх фото когда приходят результаты
+  useEffect(() => {
+    if (!result || !canvasRef.current || !imgRef.current) return;
+    const img = imgRef.current;
+    const canvas = canvasRef.current;
+
+    const draw = () => {
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      // Масштабируем canvas до отображаемого размера img
+      canvas.style.width = img.offsetWidth + 'px';
+      canvas.style.height = img.offsetHeight + 'px';
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (const det of result.detections.boxes) {
+        const { x1, y1, width, height } = det.bbox;
+        const isPothole = det.label === 'pothole';
+        const color = isPothole ? '#ef4444' : '#22c55e';
+
+        // Прямоугольник
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(2, canvas.width / 300);
+        ctx.strokeRect(x1, y1, width, height);
+
+        // Полупрозрачная заливка
+        ctx.fillStyle = isPothole ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)';
+        ctx.fillRect(x1, y1, width, height);
+
+        // Подпись
+        const label = `${det.label} ${Math.round(det.confidence * 100)}%`;
+        const fontSize = Math.max(12, canvas.width / 50);
+        ctx.font = `bold ${fontSize}px sans-serif`;
+        const textWidth = ctx.measureText(label).width;
+        const padding = 4;
+        ctx.fillStyle = color;
+        ctx.fillRect(x1, y1 - fontSize - padding * 2, textWidth + padding * 2, fontSize + padding * 2);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(label, x1 + padding, y1 - padding);
+      }
+    };
+
+    if (img.complete) {
+      draw();
+    } else {
+      img.onload = draw;
+    }
+  }, [result]);
+
   const getPriorityColor = (priority: string) => {
     switch (priority) {
       case 'Critical': return 'bg-red-500';
       case 'High': return 'bg-orange-500';
       case 'Medium': return 'bg-yellow-500';
-      default: return 'bg-gray-500';
+      case 'Low': return 'bg-blue-400';
+      default: return 'bg-green-500';
     }
   };
 
@@ -74,16 +141,9 @@ export default function RoadAnalysisSystem() {
       case 'Critical': return 'bg-red-100 text-red-800 border-red-200';
       case 'High': return 'bg-orange-100 text-orange-800 border-orange-200';
       case 'Medium': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      default: return 'bg-gray-100 text-gray-800 border-gray-200';
+      case 'Low': return 'bg-blue-100 text-blue-800 border-blue-200';
+      default: return 'bg-green-100 text-green-800 border-green-200';
     }
-  };
-
-  const formatCost = (cost: number) => {
-    return new Intl.NumberFormat('ru-RU', {
-      style: 'currency',
-      currency: 'RUB',
-      minimumFractionDigits: 0,
-    }).format(cost);
   };
 
   return (
@@ -111,18 +171,26 @@ export default function RoadAnalysisSystem() {
             <h2 className="text-2xl font-semibold text-slate-800 mb-6">
               Загрузка изображения
             </h2>
-            
+
             <div
               onClick={() => fileInputRef.current?.click()}
               className="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center cursor-pointer hover:border-blue-500 transition-colors bg-slate-50"
             >
               {previewUrl ? (
                 <div className="space-y-4">
-                  <img
-                    src={previewUrl}
-                    alt="Загруженное изображение"
-                    className="max-h-64 mx-auto rounded-lg shadow-md"
-                  />
+                  {/* Фото + canvas с разметкой поверх */}
+                  <div className="relative inline-block mx-auto">
+                    <img
+                      ref={imgRef}
+                      src={previewUrl}
+                      alt="Загруженное изображение"
+                      className="max-h-64 rounded-lg shadow-md block"
+                    />
+                    <canvas
+                      ref={canvasRef}
+                      className="absolute top-0 left-0 pointer-events-none rounded-lg"
+                    />
+                  </div>
                   <p className="text-sm text-slate-600">{selectedFile?.name}</p>
                 </div>
               ) : (
@@ -160,7 +228,7 @@ export default function RoadAnalysisSystem() {
                 {isAnalyzing ? (
                   <>
                     <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
-                    Анализировать...
+                    Анализирую...
                   </>
                 ) : (
                   'Анализировать'
@@ -218,15 +286,10 @@ export default function RoadAnalysisSystem() {
                   </div>
                 </div>
 
-                {/* Estimated Cost */}
-                <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
-                  <div className="flex items-center">
-                    <DollarSign className="w-6 h-6 text-blue-600 mr-2" />
-                    <span className="text-lg font-medium text-slate-700">Оценочная стоимость:</span>
-                  </div>
-                  <span className="text-xl font-bold text-blue-600">
-                    {formatCost(result.estimatedCost)}
-                  </span>
+                {/* Detections count */}
+                <div className="p-4 bg-slate-50 rounded-lg">
+                  <span className="text-slate-600">Найдено объектов: </span>
+                  <span className="font-bold text-slate-800">{result.detections.total}</span>
                 </div>
 
                 {/* Analysis Info */}
