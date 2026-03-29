@@ -160,9 +160,19 @@ class RoadDamageAnalyzer {
             byClass[det.label].objects.push(det);
         }
 
-        // Damage score based on pothole area
+        // Damage score: количество ям * уверенность + площадь
+        const potholes = byClass.pothole?.objects || [];
         const potholesArea = byClass.pothole?.area || 0;
-        const damageScore = Math.min(100, Math.round((potholesArea * 2.0 / imageArea) * 100));
+        const potholesCount = potholes.length;
+        const avgConfidence = potholesCount > 0
+            ? potholes.reduce((s, d) => s + d.confidence, 0) / potholesCount
+            : 0;
+
+        // Вклад количества (больше ям = хуже), вклад уверенности, вклад площади
+        const countScore = Math.min(50, potholesCount * 8);          // до 50 баллов
+        const confScore = Math.round(avgConfidence * 30);             // до 30 баллов
+        const areaScore = Math.min(20, Math.round((potholesArea / imageArea) * 200)); // до 20 баллов
+        const damageScore = Math.min(100, countScore + confScore + areaScore);
 
         // Priority levels: None / Low / Medium / High / Critical
         let priority;
