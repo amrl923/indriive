@@ -102,3 +102,11 @@ npm run dev
 ## Скриншот Frontend части
 
 ![Интерфейс системы](./assets/frontend1.png)
+
+## Анализ фото с дырой
+
+![Интерфейс системы](./assets/frontend2.png)
+
+## Анализ фото без дыр
+
+![Интерфейс системы](./assets/frontend3.png)
