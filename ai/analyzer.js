@@ -8,7 +8,7 @@ class RoadDamageAnalyzer {
         this.session = null;
         this.inputName = null;
         this.labels = ['clean', 'pothole'];
-        this.confThreshold = 0.25;
+        this.confThreshold = 0.05;
         this.iouThreshold = 0.45;
     }
 
