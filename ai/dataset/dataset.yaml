@@ -1,6 +1,7 @@
 path: ./dataset
 train: train  # Папка с картинками и вложенной папкой labels
 val: train   
-nc: 1
+nc: 2
 names:
-  0: pothole
+  0: clean
+  1: pothole
