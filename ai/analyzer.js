@@ -7,7 +7,7 @@ class RoadDamageAnalyzer {
         this.modelPath = modelPath || path.join(__dirname, 'models/best.onnx');
         this.session = null;
         this.inputName = null;
-        this.labels = ['clean', 'pothole'];
+        this.labels = ['pothole'];
         this.confThreshold = 0.05;
         this.iouThreshold = 0.45;
     }
