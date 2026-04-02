@@ -40,50 +40,36 @@ def train_model():
 
 def get_verdict(results):
     """
-    Логика вердикта для хакатона:
-    0 - чистая дорога
-    1 - разрушенная дорога
-    2 - это не дорога
+    Класс 0 = pothole.
+    Возвращает True если яма найдена, False если нет.
     """
     boxes = results[0].boxes
-    if len(boxes) == 0:
-        return 0
-
-    for box in boxes:
-        cls = int(box.cls[0])
-        if cls == 0:  # pothole (класс 0)
-            return 1
-
-    return 0
+    return len(boxes) > 0
 
 
 def run_exam(model_path):
     print("\n--- ЭКЗАМЕН МОДЕЛИ ---")
     model = YOLO(model_path)
 
-    folders = {
-        './dataset/destroyed': 'Ожидаем: 1',
-        './dataset/clean': 'Ожидаем: 0',
-        './dataset/other': 'Ожидаем: 2'
-    }
+    images_dir = Path('./ai/dataset/images')
+    if not images_dir.exists():
+        print(f"❌ Папка с изображениями не найдена: {images_dir}")
+        return
 
-    for folder_path, expectation in folders.items():
-        if not os.path.exists(folder_path):
-            continue
+    images = list(images_dir.glob('*.jpg')) + list(images_dir.glob('*.png'))
+    if not images:
+        print("❌ Изображения не найдены в папке images")
+        return
 
-        images = list(Path(folder_path).glob('*.jpg'))
-        if not images:
-            continue
+    # Берём 5 случайных фото для экзамена (или меньше, если фото мало)
+    sample = random.sample(images, min(5, len(images)))
 
-        test_photo = random.choice(images)
+    print(f"Тестируем на {len(sample)} случайных фото из {len(images)} доступных:\n")
+    for test_photo in sample:
         results = model.predict(source=str(test_photo), conf=0.3, save=True)
-
-        verdict = get_verdict(results)
-
-        if 'other' in folder_path and verdict == 0:
-            verdict = 2
-
-        print(f"Файл: {test_photo.name} | {expectation} | ВЕРДИКТ ИИ: {verdict}")
+        found = get_verdict(results)
+        label = "Яма найдена" if found else "Ям нет"
+        print(f"Файл: {test_photo.name} | {label} | Детекций: {len(results[0].boxes)}")
 
 
 if __name__ == "__main__":
