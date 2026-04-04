@@ -99,7 +99,12 @@ app.post('/api/analyze', upload.single('image'), async (req, res) => {
           estimatedCost,
           fileName: req.file.originalname,
           fileSize: req.file.size,
-          analysisTime: new Date().toISOString()
+          analysisTime: new Date().toISOString(),
+          detections: {
+            total: 0,
+            byClass: {},
+            boxes: []
+          }
         }
       };
     }

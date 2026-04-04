@@ -7,7 +7,7 @@ class RoadDamageAnalyzer {
         this.modelPath = modelPath || path.join(__dirname, 'models/best.onnx');
         this.session = null;
         this.inputName = null;
-        this.labels = ['clean', 'pothole'];  // 2 класса: 0=clean, 1=pothole
+        this.labels = ['pothole'];
         this.confThreshold = 0.05;
         this.iouThreshold = 0.45;
     }
@@ -77,7 +77,6 @@ class RoadDamageAnalyzer {
         const numClasses = this.labels.length;
         const numPredictions = outputDims[2];
         const numChannels = outputDims[1];
-        console.log('[DEBUG] Output dims:', outputDims, 'numClasses:', numClasses, 'predictions:', numPredictions);
         for (let i = 0; i < numPredictions; i++) {
             const baseIdx = i;
             const cx = outputData[baseIdx];
@@ -93,10 +92,8 @@ class RoadDamageAnalyzer {
                     classId = c;
                 }
             }
-            if (maxScore >= this.confThreshold && classId === 1) {
-                console.log(`[DEBUG] Found detection #${i}: class=${classId} (${this.labels[classId]}), score=${maxScore.toFixed(3)}`);
-            }
-            if (maxScore < this.confThreshold) continue;
+            // Фильтр: показываем только объекты с уверенностью > 10%
+            if (maxScore < 0.1) continue;
             const x1 = (cx - w / 2) / scale;
             const y1 = (cy - h / 2) / scale;
             const x2 = (cx + w / 2) / scale;
