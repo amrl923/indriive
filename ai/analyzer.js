@@ -92,8 +92,8 @@ class RoadDamageAnalyzer {
                     classId = c;
                 }
             }
-            // Фильтр: показываем только объекты с уверенностью > 10%
-            if (maxScore < 0.1) continue;
+            // Фильтр: показываем только объекты с уверенностью >= 9%
+            if (maxScore < 0.09) continue;
             const x1 = (cx - w / 2) / scale;
             const y1 = (cy - h / 2) / scale;
             const x2 = (cx + w / 2) / scale;
